@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Express Banking System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:        #323232;
+  --surface:   #000000;
+  --surface2:  #2f2f2f;
+  --border:    #1e2d45;
+  --accent:    #00d4ff;
+  --accent2:   #7c3aed;
+  --green:     #10b981;
+  --red:       #ef4444;
+  --amber:     #f59e0b;
+  --text:      #e2e8f0;
+  --muted:     #64748b;
+  --card-glow: 0 0 30px rgba(0,212,255,0.06);
+  --font-head: 'Syne', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Background grid ───────────────────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Layout ────────────────────────────────────────────────────────────────── */
+.app-shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+/* ── Top Bar ───────────────────────────────────────────────────────────────── */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  height: 64px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(10,14,26,0.8);
+  backdrop-filter: blur(12px);
+  position: sticky; top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.logo-mark {
+  width: 32px; height: 32px;
+  background: black;
+  border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 0.8rem; color: #fff;
+}
+
+.status-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.72rem;
+  color: var(--green);
+  border: 1px solid rgba(16,185,129,0.25);
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: rgba(16,185,129,0.05);
+}
+.status-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Sidebar ───────────────────────────────────────────────────────────────── */
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 24px 12px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--muted);
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: var(--surface2); }
+.nav-item.active {
+  color: var(--accent);
+  background: rgba(0,212,255,0.06);
+  border-color: rgba(0,212,255,0.15);
+}
+.nav-item .nav-icon { font-size: 1rem; width: 20px; text-align: center; }
+.nav-section-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  padding: 12px 14px 4px;
+  text-transform: uppercase;
+}
+
+/* ── Main Content ──────────────────────────────────────────────────────────── */
+.main {
+  padding: 32px;
+  overflow-y: auto;
+  max-height: calc(100vh - 64px);
+}
+
+/* ── Page header ────────────────────────────────────────────────────────────── */
+.page-header {
+  margin-bottom: 28px;
+  animation: fadeUp 0.4s ease;
+}
+.page-header h1 {
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.page-header p { color: var(--muted); font-size: 0.78rem; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Cards ─────────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: var(--card-glow);
+  animation: fadeUp 0.4s ease;
+}
+.card-title {
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title .badge {
+  background: rgba(0,212,255,0.1);
+  color: var(--accent);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+}
+
+/* ── KPI Grid ──────────────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp 0.4s ease;
+}
+.kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-color, var(--accent)), transparent 70%);
+  opacity: 0.08;
+  transform: translate(20px, -20px);
+}
+.kpi-card:nth-child(1) { --accent-color: var(--accent); }
+.kpi-card:nth-child(2) { --accent-color: var(--green); }
+.kpi-card:nth-child(3) { --accent-color: var(--accent2); }
+.kpi-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+.kpi-value {
+  font-family: var(--font-head);
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.kpi-sub { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+
+/* ── Table ─────────────────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+thead th {
+  text-align: left;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+tbody tr { border-bottom: 1px solid rgba(30,45,69,0.5); transition: background 0.15s; }
+tbody tr:hover { background: var(--surface2); }
+tbody td { padding: 12px 14px; }
+
+.acc-pill {
+  background: rgba(0,212,255,0.08);
+  color: var(--accent);
+  border: 1px solid rgba(0,212,255,0.15);
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+}
+.balance-val { font-family: var(--font-head); font-weight: 600; }
+.tx-badge {
+  padding: 3px 10px; border-radius: 6px;
+  font-size: 0.68rem; font-weight: 500;
+}
+.tx-badge.transfer  { background: rgba(124,58,237,0.15); color: #a78bfa; border: 1px solid rgba(124,58,237,0.2); }
+.tx-badge.deposit   { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
+.tx-badge.withdraw  { background: rgba(239,68,68,0.12);  color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+.tx-badge.created   { background: rgba(0,212,255,0.1);   color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+
+/* ── Forms ─────────────────────────────────────────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+.form-group input, .form-group select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.form-group input:focus, .form-group select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+}
+.form-group input::placeholder { color: var(--muted); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: none;
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.02em;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #0099bb);
+  color: #000;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,212,255,0.3); }
+.btn-success { background: linear-gradient(135deg, var(--green), #059669); color: #fff; }
+.btn-success:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.3); }
+.btn-danger { background: linear-gradient(135deg, var(--red), #dc2626); color: #fff; }
+.btn-danger:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(239,68,68,0.3); }
+.btn-purple { background: linear-gradient(135deg, var(--accent2), #5b21b6); color: #fff; }
+.btn-purple:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,0.3); }
+.btn:active { transform: translateY(0); }
+
+/* ── Toast ─────────────────────────────────────────────────────────────────── */
+.toast-container {
+  position: fixed;
+  top: 80px; right: 24px;
+  display: flex; flex-direction: column; gap: 10px;
+  z-index: 9999;
+}
+.toast {
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  min-width: 280px;
+  border-left: 3px solid;
+  backdrop-filter: blur(12px);
+  animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+  display: flex; align-items: center; gap: 10px;
+}
+.toast.success { background: rgba(16,185,129,0.1);  border-color: var(--green); color: var(--green); }
+.toast.error   { background: rgba(239,68,68,0.1);   border-color: var(--red);   color: var(--red); }
+.toast.info    { background: rgba(0,212,255,0.1);    border-color: var(--accent); color: var(--accent); }
+@keyframes slideIn { from{transform:translateX(60px);opacity:0} to{transform:translateX(0);opacity:1} }
+@keyframes fadeOut { to{opacity:0;transform:translateX(60px)} }
+
+/* ── Balance result ────────────────────────────────────────────────────────── */
+.balance-result {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: 12px;
+  background: rgba(0,212,255,0.04);
+  display: none;
+}
+.balance-result.show { display: block; animation: fadeUp 0.3s ease; }
+.balance-result .amount {
+  font-family: var(--font-head);
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.03em;
+}
+.balance-result .holder { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+
+/* ── DSA Info panel ────────────────────────────────────────────────────────── */
+.dsa-panel {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  margin-bottom: 24px;
+}
+.dsa-block {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.dsa-block h4 {
+  font-family: var(--font-head);
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.dsa-block p { font-size: 0.72rem; color: var(--muted); line-height: 1.6; }
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tag.linear    { background: rgba(245,158,11,0.15); color: var(--amber); }
+.tag.nonlinear { background: rgba(124,58,237,0.15); color: #a78bfa; }
+
+/* ── Pages ─────────────────────────────────────────────────────────────────── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Empty state ────────────────────────────────────────────────────────────── */
+.empty-state {
+  text-align: center; padding: 40px 20px;
+  color: var(--muted); font-size: 0.78rem;
+}
+.empty-state .icon { font-size: 2rem; margin-bottom: 10px; }
+
+/* ── Action row ────────────────────────────────────────────────────────────── */
+.action-row { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+
+/* ── Divider ────────────────────────────────────────────────────────────────── */
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* ── Two-col layout ─────────────────────────────────────────────────────────── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) {
+  .two-col { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Loader ──────────────────────────────────────────────────────────────────── */
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.2);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.spinner.show { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-shell">
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-mark">₿</div>
+      Express<span style="color:var(--accent)">Bank</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="status-badge" id="serverStatus">
+        <div class="status-dot"></div>
+        <span id="serverStatusText">Connecting…</span>
+      </div>
+      <span style="font-size:0.72rem;color:var(--muted)">Java DSA Backend</span>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-section-label">Navigation</div>
+    <div class="nav-item active" onclick="navigate('dashboard',this)">
+      <span class="nav-icon">◈</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="navigate('accounts',this)">
+      <span class="nav-icon">◻</span> Accounts
+    </div>
+    <div class="nav-item" onclick="navigate('transfer',this)">
+      <span class="nav-icon">⇄</span> Transfer
+    </div>
+    <div class="nav-item" onclick="navigate('deposit',this)">
+      <span class="nav-icon">↓</span> Deposit
+    </div>
+    <div class="nav-item" onclick="navigate('withdraw',this)">
+      <span class="nav-icon">↑</span> Withdraw
+    </div>
+    <div class="nav-item" onclick="navigate('balance',this)">
+      <span class="nav-icon">◉</span> Balance
+    </div>
+    <div class="nav-section-label">History</div>
+    <div class="nav-item" onclick="navigate('transactions',this)">
+      <span class="nav-icon">≡</span> Transactions
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── DASHBOARD ───────────────────────────────────────────────────────── -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Real-time overview of the banking system</p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Accounts</div>
+          <div class="kpi-value" id="kpiAccounts">–</div>
+          <div class="kpi-sub">Managed via LinkedList</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Assets</div>
+          <div class="kpi-value" id="kpiAssets">–</div>
+          <div class="kpi-sub">Across all accounts</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Transactions</div>
+          <div class="kpi-value" id="kpiTx">–</div>
+          <div class="kpi-sub">Logged operations</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">⬡ Recent Accounts <span class="badge">LinkedList</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Account</th><th>Holder</th><th>Balance</th></tr></thead>
+              <tbody id="dashAccountsTable">
+                <tr><td colspan="3"><div class="empty-state"><div class="icon">⌛</div>Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">≡ Recent Transactions</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Type</th><th>From→To</th><th>Amount</th></tr></thead>
+              <tbody id="dashTxTable">
+                <tr><td colspan="3"><div class="empty-state"><div class="icon">⌛</div>Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ACCOUNTS ────────────────────────────────────────────────────────── -->
+    <div class="page" id="page-accounts">
+      <div class="page-header">
+        <h1>Account Management</h1>
+        <p>Create and view all bank accounts (stored in LinkedList + BST)</p>
+      </div>
+      <div class="two-col" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title">+ Create New Account</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Account Number</label>
+              <input id="newAccNum" placeholder="e.g. ACC004" />
+            </div>
+            <div class="form-group">
+              <label>Account Holder Name</label>
+              <input id="newAccName" placeholder="Full name" />
+            </div>
+            <div class="form-group">
+              <label>Initial Balance ($)</label>
+              <input id="newAccBal" type="number" placeholder="0.00" min="0" />
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-primary" onclick="createAccount()">
+              <span class="spinner" id="addSpinner"></span> Create Account
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">◻ All Accounts <span class="badge" id="accCountBadge">0</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Account Number</th><th>Holder Name</th><th>Balance</th></tr></thead>
+            <tbody id="allAccountsTable">
+              <tr><td colspan="4"><div class="empty-state"><div class="icon">⌛</div>Loading…</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TRANSFER ────────────────────────────────────────────────────────── -->
+    <div class="page" id="page-transfer">
+      <div class="page-header">
+        <h1>Fund Transfer</h1>
+        <p>Move funds between accounts — updates both LinkedList nodes and BST nodes</p>
+      </div>
+      <div class="card">
+        <div class="card-title">⇄ Transfer Funds</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>From Account</label>
+            <input id="txFrom" placeholder="Source account number" />
+          </div>
+          <div class="form-group">
+            <label>To Account</label>
+            <input id="txTo" placeholder="Destination account number" />
+          </div>
+          <div class="form-group">
+            <label>Amount ($)</label>
+            <input id="txAmount" type="number" placeholder="0.00" min="0.01" step="0.01" />
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-purple" onclick="doTransfer()">
+            <span class="spinner" id="txSpinner"></span> Execute Transfer
+          </button>
+        </div>
+        <div id="txResult" style="margin-top:16px;display:none"></div>
+      </div>
+    </div>
+
+    <!-- ── DEPOSIT ─────────────────────────────────────────────────────────── -->
+    <div class="page" id="page-deposit">
+      <div class="page-header">
+        <h1>Deposit</h1>
+        <p>Credit funds into a customer account</p>
+      </div>
+      <div class="card" style="max-width:480px">
+        <div class="card-title">↓ Deposit Funds</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Account Number</label>
+            <input id="depAcc" placeholder="Account number" />
+          </div>
+          <div class="form-group">
+            <label>Amount ($)</label>
+            <input id="depAmount" type="number" placeholder="0.00" min="0.01" step="0.01" />
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-success" onclick="doDeposit()">
+            <span class="spinner" id="depSpinner"></span> Deposit
+          </button>
+        </div>
+        <div id="depResult" style="margin-top:16px;display:none"></div>
+      </div>
+    </div>
+
+    <!-- ── WITHDRAW ────────────────────────────────────────────────────────── -->
+    <div class="page" id="page-withdraw">
+      <div class="page-header">
+        <h1>Withdrawal</h1>
+        <p>Debit funds from a customer account</p>
+      </div>
+      <div class="card" style="max-width:480px">
+        <div class="card-title">↑ Withdraw Funds</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Account Number</label>
+            <input id="wdAcc" placeholder="Account number" />
+          </div>
+          <div class="form-group">
+            <label>Amount ($)</label>
+            <input id="wdAmount" type="number" placeholder="0.00" min="0.01" step="0.01" />
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-danger" onclick="doWithdraw()">
+            <span class="spinner" id="wdSpinner"></span> Withdraw
+          </button>
+        </div>
+        <div id="wdResult" style="margin-top:16px;display:none"></div>
+      </div>
+    </div>
+
+    <!-- ── BALANCE ─────────────────────────────────────────────────────────── -->
+    <div class="page" id="page-balance">
+      <div class="page-header">
+        <h1>Balance Inquiry</h1>
+        <p>O(log n) BST lookup — instantly find any account balance</p>
+      </div>
+      <div class="card" style="max-width:480px">
+        <div class="card-title">◉ Check Balance</div>
+        <div class="form-group">
+          <label>Account Number</label>
+          <input id="balAcc" placeholder="Enter account number" />
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="checkBalance()">
+            <span class="spinner" id="balSpinner"></span> Lookup
+          </button>
+        </div>
+        <div class="balance-result" id="balanceResult">
+          <div class="holder" id="balHolder"></div>
+          <div class="amount" id="balAmount"></div>
+          <div class="holder" id="balAccNum"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TRANSACTIONS ────────────────────────────────────────────────────── -->
+    <div class="page" id="page-transactions">
+      <div class="page-header">
+        <h1>Transaction Log</h1>
+        <p>Full history of all banking operations</p>
+      </div>
+      <div class="card">
+        <div class="card-title">≡ All Transactions <span class="badge" id="txCountBadge">0</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>From</th><th>To</th><th>Amount</th><th>Timestamp</th></tr></thead>
+            <tbody id="allTxTable">
+              <tr><td colspan="5"><div class="empty-state"><div class="icon">⌛</div>Loading…</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Angular-style service layer ──────────────────────────────────────────────
+const API = 'http://localhost:8080/api';
+
+// State (Angular @Input equivalent)
+let state = {
+  accounts: [],
+  transactions: [],
+  serverOnline: false
+};
+
+// ── Router ────────────────────────────────────────────────────────────────────
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  el.classList.add('active');
+  if (page === 'dashboard')    loadDashboard();
+  if (page === 'accounts')     loadAccounts();
+  if (page === 'transactions') loadTransactions();
+}
+
+// ── HTTP Service ──────────────────────────────────────────────────────────────
+async function http(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  try {
+    const r = await fetch(API + path, opts);
+    return await r.json();
+  } catch(e) {
+    return { success: false, message: 'Cannot reach Java backend. Start BankingSystem.java first.' };
+  }
+}
+
+// ── Toast Service ─────────────────────────────────────────────────────────────
+function toast(msg, type='info') {
+  const icons = { success:'✓', error:'✕', info:'ℹ' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3100);
+}
+
+// ── Spinner helpers ───────────────────────────────────────────────────────────
+function spin(id, on) { document.getElementById(id).classList.toggle('show', on); }
+
+// ── Server health check ────────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    await fetch(API + '/accounts');
+    state.serverOnline = true;
+    document.getElementById('serverStatusText').textContent = 'Java Backend Online';
+    document.querySelector('.status-dot').style.background = 'var(--green)';
+  } catch(e) {
+    state.serverOnline = false;
+    document.getElementById('serverStatusText').textContent = 'Backend Offline — Demo Mode';
+    document.querySelector('.status-dot').style.background = 'var(--amber)';
+    seedDemoData();
+  }
+}
+
+// ── Demo mode (when Java server not running) ──────────────────────────────────
+function seedDemoData() {
+  state.accounts = [
+    { accountNumber:'ACC001', holderName:'Syed Umair', balance:5000 },
+    { accountNumber:'ACC002', holderName:'Bob Smith',     balance:3200 },
+    { accountNumber:'ACC003', holderName:'Carol White',   balance:8750.50 },
+  ];
+  state.transactions = [
+    { type:'ACCOUNT_CREATED', from:'ACC001', to:'-', amount:5000,   timestamp:'2025-03-08 09:00:00' },
+    { type:'ACCOUNT_CREATED', from:'ACC002', to:'-', amount:3200,   timestamp:'2025-03-08 09:01:00' },
+    { type:'ACCOUNT_CREATED', from:'ACC003', to:'-', amount:8750.5, timestamp:'2025-03-08 09:02:00' },
+  ];
+  refreshUI();
+}
+
+function refreshUI() {
+  updateKPIs();
+  renderDashAccounts();
+  renderDashTx();
+}
+
+// ── KPIs ──────────────────────────────────────────────────────────────────────
+function updateKPIs() {
+  const totalBal = state.accounts.reduce((s,a) => s + a.balance, 0);
+  document.getElementById('kpiAccounts').textContent = state.accounts.length;
+  document.getElementById('kpiAssets').textContent = '$' + totalBal.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  document.getElementById('kpiTx').textContent = state.transactions.length;
+}
+
+// ── Format currency ────────────────────────────────────────────────────────────
+const fmt = n => '$' + parseFloat(n).toLocaleString('en-US', { minimumFractionDigits:2 });
+
+// ── Render helpers ────────────────────────────────────────────────────────────
+function renderDashAccounts() {
+  const tbody = document.getElementById('dashAccountsTable');
+  const rows = state.accounts.slice(0,5).map(a =>
+    `<tr>
+      <td><span class="acc-pill">${a.accountNumber}</span></td>
+      <td>${a.holderName}</td>
+      <td><span class="balance-val">${fmt(a.balance)}</span></td>
+    </tr>`).join('');
+  tbody.innerHTML = rows || `<tr><td colspan="3"><div class="empty-state"><div class="icon">◻</div>No accounts yet</div></td></tr>`;
+}
+
+function renderDashTx() {
+  const tbody = document.getElementById('dashTxTable');
+  const rows = state.transactions.slice(0,6).map(t => {
+    const cls = t.type.includes('TRANSFER') ? 'transfer' : t.type.includes('DEPOSIT') || t.type.includes('CREATED') ? 'deposit' : 'withdraw';
+    const label = t.type.replace('_',' ');
+    return `<tr>
+      <td><span class="tx-badge ${cls}">${label}</span></td>
+      <td style="color:var(--muted)">${t.from} → ${t.to}</td>
+      <td><span class="balance-val">${fmt(t.amount)}</span></td>
+    </tr>`;
+  }).join('');
+  tbody.innerHTML = rows || `<tr><td colspan="3"><div class="empty-state"><div class="icon">≡</div>No transactions</div></td></tr>`;
+}
+
+// ── Load Dashboard ────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  if (!state.serverOnline) { refreshUI(); return; }
+  const [accs, txs] = await Promise.all([
+    http('GET','/accounts'),
+    http('GET','/transactions')
+  ]);
+  if (Array.isArray(accs)) state.accounts = accs;
+  if (Array.isArray(txs))  state.transactions = txs;
+  refreshUI();
+}
+
+// ── Load Accounts ─────────────────────────────────────────────────────────────
+async function loadAccounts() {
+  if (!state.serverOnline) { renderAllAccounts(); return; }
+  const accs = await http('GET','/accounts');
+  if (Array.isArray(accs)) state.accounts = accs;
+  renderAllAccounts();
+}
+
+function renderAllAccounts() {
+  document.getElementById('accCountBadge').textContent = state.accounts.length;
+  const tbody = document.getElementById('allAccountsTable');
+  const rows = state.accounts.map((a, i) =>
+    `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td><span class="acc-pill">${a.accountNumber}</span></td>
+      <td>${a.holderName}</td>
+      <td><span class="balance-val">${fmt(a.balance)}</span></td>
+    </tr>`).join('');
+  tbody.innerHTML = rows || `<tr><td colspan="4"><div class="empty-state"><div class="icon">◻</div>No accounts</div></td></tr>`;
+}
+
+// ── Load Transactions ─────────────────────────────────────────────────────────
+async function loadTransactions() {
+  if (!state.serverOnline) { renderAllTx(); return; }
+  const txs = await http('GET','/transactions');
+  if (Array.isArray(txs)) state.transactions = txs;
+  renderAllTx();
+}
+
+function renderAllTx() {
+  document.getElementById('txCountBadge').textContent = state.transactions.length;
+  const tbody = document.getElementById('allTxTable');
+  const rows = state.transactions.map(t => {
+    const cls = t.type.includes('TRANSFER') ? 'transfer' : (t.type.includes('DEPOSIT') || t.type.includes('CREATED')) ? 'deposit' : 'withdraw';
+    return `<tr>
+      <td><span class="tx-badge ${cls}">${t.type.replace('_',' ')}</span></td>
+      <td><span class="acc-pill">${t.from}</span></td>
+      <td><span class="acc-pill">${t.to}</span></td>
+      <td><span class="balance-val">${fmt(t.amount)}</span></td>
+      <td style="color:var(--muted);font-size:0.7rem">${t.timestamp}</td>
+    </tr>`;
+  }).join('');
+  tbody.innerHTML = rows || `<tr><td colspan="5"><div class="empty-state"><div class="icon">≡</div>No transactions</div></td></tr>`;
+}
+
+// ── Create Account ────────────────────────────────────────────────────────────
+async function createAccount() {
+  const accNum = document.getElementById('newAccNum').value.trim().toUpperCase();
+  const name   = document.getElementById('newAccName').value.trim();
+  const bal    = parseFloat(document.getElementById('newAccBal').value) || 0;
+  if (!accNum || !name) { toast('Account number and holder name required.','error'); return; }
+
+  if (!state.serverOnline) {
+    if (state.accounts.find(a => a.accountNumber === accNum)) { toast('Account already exists.','error'); return; }
+    state.accounts.push({ accountNumber:accNum, holderName:name, balance:bal });
+    state.transactions.unshift({ type:'ACCOUNT_CREATED', from:accNum, to:'-', amount:bal, timestamp: new Date().toLocaleString() });
+    toast('Account created (demo mode).','success');
+    document.getElementById('newAccNum').value = '';
+    document.getElementById('newAccName').value = '';
+    document.getElementById('newAccBal').value = '';
+    renderAllAccounts(); return;
+  }
+
+  spin('addSpinner', true);
+  const res = await http('POST','/account/add', { accountNumber:accNum, holderName:name, balance:bal });
+  spin('addSpinner', false);
+  toast(res.message, res.success ? 'success' : 'error');
+  if (res.success) {
+    document.getElementById('newAccNum').value = '';
+    document.getElementById('newAccName').value = '';
+    document.getElementById('newAccBal').value = '';
+    loadAccounts();
+  }
+}
+
+// ── Transfer ──────────────────────────────────────────────────────────────────
+async function doTransfer() {
+  const from   = document.getElementById('txFrom').value.trim().toUpperCase();
+  const to     = document.getElementById('txTo').value.trim().toUpperCase();
+  const amount = parseFloat(document.getElementById('txAmount').value) || 0;
+  if (!from || !to || amount <= 0) { toast('Fill all transfer fields.','error'); return; }
+
+  if (!state.serverOnline) {
+    const fa = state.accounts.find(a => a.accountNumber === from);
+    const ta = state.accounts.find(a => a.accountNumber === to);
+    if (!fa || !ta) { toast('Account not found.','error'); return; }
+    if (fa.balance < amount) { toast('Insufficient funds.','error'); return; }
+    fa.balance -= amount; ta.balance += amount;
+    state.transactions.unshift({ type:'TRANSFER', from, to, amount, timestamp: new Date().toLocaleString() });
+    toast(`Transferred ${fmt(amount)} from ${from} to ${to}.`,'success');
+    showResult('txResult', true, `New balance — ${from}: ${fmt(fa.balance)} | ${to}: ${fmt(ta.balance)}`);
+    return;
+  }
+
+  spin('txSpinner', true);
+  const res = await http('POST','/transfer', { from, to, amount });
+  spin('txSpinner', false);
+  toast(res.message, res.success ? 'success' : 'error');
+  showResult('txResult', res.success, res.message);
+  if (res.success) loadDashboard();
+}
+
+// ── Deposit ───────────────────────────────────────────────────────────────────
+async function doDeposit() {
+  const acc    = document.getElementById('depAcc').value.trim().toUpperCase();
+  const amount = parseFloat(document.getElementById('depAmount').value) || 0;
+  if (!acc || amount <= 0) { toast('Enter account and amount.','error'); return; }
+
+  if (!state.serverOnline) {
+    const a = state.accounts.find(x => x.accountNumber === acc);
+    if (!a) { toast('Account not found.','error'); return; }
+    a.balance += amount;
+    state.transactions.unshift({ type:'DEPOSIT', from:acc, to:acc, amount, timestamp: new Date().toLocaleString() });
+    toast(`Deposited ${fmt(amount)}.`,'success');
+    showResult('depResult', true, `New balance: ${fmt(a.balance)}`);
+    return;
+  }
+
+  spin('depSpinner', true);
+  const res = await http('POST','/deposit', { account:acc, amount });
+  spin('depSpinner', false);
+  toast(res.message, res.success ? 'success' : 'error');
+  showResult('depResult', res.success, res.success ? `New balance: ${fmt(res.newBalance)}` : res.message);
+}
+
+// ── Withdraw ──────────────────────────────────────────────────────────────────
+async function doWithdraw() {
+  const acc    = document.getElementById('wdAcc').value.trim().toUpperCase();
+  const amount = parseFloat(document.getElementById('wdAmount').value) || 0;
+  if (!acc || amount <= 0) { toast('Enter account and amount.','error'); return; }
+
+  if (!state.serverOnline) {
+    const a = state.accounts.find(x => x.accountNumber === acc);
+    if (!a) { toast('Account not found.','error'); return; }
+    if (a.balance < amount) { toast('Insufficient funds.','error'); return; }
+    a.balance -= amount;
+    state.transactions.unshift({ type:'WITHDRAWAL', from:acc, to:acc, amount, timestamp: new Date().toLocaleString() });
+    toast(`Withdrew ${fmt(amount)}.`,'success');
+    showResult('wdResult', true, `New balance: ${fmt(a.balance)}`);
+    return;
+  }
+
+  spin('wdSpinner', true);
+  const res = await http('POST','/withdraw', { account:acc, amount });
+  spin('wdSpinner', false);
+  toast(res.message, res.success ? 'success' : 'error');
+  showResult('wdResult', res.success, res.success ? `New balance: ${fmt(res.newBalance)}` : res.message);
+}
+
+// ── Balance ───────────────────────────────────────────────────────────────────
+async function checkBalance() {
+  const acc = document.getElementById('balAcc').value.trim().toUpperCase();
+  if (!acc) { toast('Enter an account number.','error'); return; }
+
+  if (!state.serverOnline) {
+    const a = state.accounts.find(x => x.accountNumber === acc);
+    const result = document.getElementById('balanceResult');
+    if (!a) { toast('Account not found.','error'); result.classList.remove('show'); return; }
+    document.getElementById('balHolder').textContent = a.holderName;
+    document.getElementById('balAmount').textContent = fmt(a.balance);
+    document.getElementById('balAccNum').textContent = a.accountNumber + ' · BST O(log n) lookup';
+    result.classList.add('show');
+    return;
+  }
+
+  spin('balSpinner', true);
+  const res = await http('GET',`/balance?account=${acc}`);
+  spin('balSpinner', false);
+  const result = document.getElementById('balanceResult');
+  if (res.success) {
+    document.getElementById('balHolder').textContent = res.holderName;
+    document.getElementById('balAmount').textContent = fmt(res.balance);
+    document.getElementById('balAccNum').textContent = res.accountNumber;
+    result.classList.add('show');
+    toast('Balance retrieved via BST search.','info');
+  } else {
+    result.classList.remove('show');
+    toast(res.message, 'error');
+  }
+}
+
+// ── Shared result renderer ────────────────────────────────────────────────────
+function showResult(id, success, msg) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div style="padding:12px 16px;border-radius:8px;font-size:0.78rem;
+      background:${success ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)'};
+      border:1px solid ${success ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'};
+      color:${success ? 'var(--green)' : 'var(--red)'}">
+      ${msg}
+    </div>`;
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+checkServer().then(() => loadDashboard());
+</script>
+</body>
+</html>
